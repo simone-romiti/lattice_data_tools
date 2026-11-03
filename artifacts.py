@@ -4,7 +4,6 @@ The idea is to exploit the fact that in the continuum limit,
 different lattice regularizations must agree,
 because they differ only by lattice artifacts
 
-.. ldt-id:: ART-module
 """
 
 import numpy as np
@@ -28,7 +27,6 @@ class lambda_method:
     This is implemented by minimizing the average of the squares at each point.
     See the documentation of the for more details.
 
-    .. ldt-id:: ART-lambda_method
     """
     def __init__(self, a: np.ndarray):
         """Setting the lattice spacing values
@@ -52,7 +50,6 @@ class lambda_method:
         Returns:
             dict: dictionary of results
 
-        .. ldt-id:: ART-lambda_method-y1y2_lambda_fixed
         """
         assert ((self.a).shape==y1.shape) and (y1.shape==y2.shape)
         diff_a = np.diff(self.a)
@@ -95,7 +92,6 @@ class lambda_method:
         Returns:
             dict: dictionary of results
 
-        .. ldt-id:: ART-lambda_method-y1y2_lambda_variable
         """
         a = self.a
         assert (a.shape==y1.shape) and (y1.shape==y2.shape)
@@ -134,7 +130,6 @@ class lambda_method:
         Returns:
             dict: dictionary of results
 
-        .. ldt-id:: ART-lambda_method-y1y2_mu_variable
         """
         a = self.a
         assert (a.shape==y_input.shape)

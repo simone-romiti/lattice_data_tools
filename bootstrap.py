@@ -39,7 +39,6 @@ class BootstrapSamples(np.ndarray):
     def from_sample(x: np.ndarray, mean: np.ndarray):
         """ keeping the information about the unbiased mean
 
-        .. ldt-id:: BOOT-BootstrapSamples-from_sample
         """
         mean_arr = np.atleast_1d(mean)
         if mean_arr.shape == (1,):
@@ -55,7 +54,6 @@ class BootstrapSamples(np.ndarray):
         Like numpy.zeros, but with an implicit leading dimension of N_bts+1:
         N_bts samples + the mean on the 0th axis
 
-        .. ldt-id:: BOOT-BootstrapSamples-zeros
         """
         # Ensure shape is a tuple
         if not isinstance(shape, tuple):
@@ -70,7 +68,6 @@ class BootstrapSamples(np.ndarray):
         Advantage: one does not need to manually remember to do a loop over N_bts+1
         This function is needed for those type of objects that are not necessarily numpy arrays, e.g. dict.
 
-        .. ldt-id:: BOOT-BootstrapSamples-bts_list_from_lambda
         """
         if parallel:
             res = Parallel(n_jobs=-1)(delayed(fun)(i) for i in  range(N_bts+1))
@@ -83,7 +80,6 @@ class BootstrapSamples(np.ndarray):
     def from_lambda(N_bts: int, fun: typing.Callable[[int], typing.Any], parallel: bool = False):
         """ NOTE: only for numeric numpy array objects
 
-        .. ldt-id:: BOOT-BootstrapSamples-from_lambda
         """
         return BootstrapSamples(BootstrapSamples.bts_list_from_lambda(N_bts=N_bts, fun=fun, parallel=parallel))
 
@@ -103,7 +99,6 @@ class BootstrapSamples(np.ndarray):
         Block np.mean, np.std, np.average etc.
         The user should call the methods of this class explicitly, to avoid mistakes
 
-        .. ldt-id:: BOOT-BootstrapSamples-__array_function__
         """
         if func in {np.mean, np.std, np.average}:
             raise TypeError(
@@ -118,14 +113,12 @@ class BootstrapSamples(np.ndarray):
     def mean(self):
         """ bootstrap mean (biased)
 
-        .. ldt-id:: BOOT-BootstrapSamples-mean
         """
         return np.ndarray.mean(self[1:].view(np.ndarray), axis=0)
 
     def unbiased_mean(self):
         """ mean of the original random sample
 
-        .. ldt-id:: BOOT-BootstrapSamples-unbiased_mean
         """
         return self[0]
 
@@ -134,7 +127,6 @@ class BootstrapSamples(np.ndarray):
         The bootstrap mean and the true mean differ by a bias.
         This function can be used a posteriori to check if the bias is comparable with the statistical precision coming from the estimate of the error.
 
-        .. ldt-id:: BOOT-BootstrapSamples-bias
         """
         return self.unbiased_mean() - self.mean()
 
@@ -143,7 +135,6 @@ class BootstrapSamples(np.ndarray):
         Estimator of the standard error on the mean, computed only on the bootstrap samples,
         i.e. for the rows 1,...,N_bts (the 0-th one is the mean over the original dataset)
 
-        .. ldt-id:: BOOT-BootstrapSamples-error
         """
         return np.std(self[1:].view(np.ndarray), axis=0, ddof=1)
 
@@ -156,7 +147,6 @@ class BootstrapSamples(np.ndarray):
     def covariance_matrix(self):
         """ Estimate of covariance matrix from the bootstrap samples
 
-        .. ldt-id:: BOOT-BootstrapSamples-covariance_matrix
         """
         assert(len(self.inner_shape()) == 1) # inner shape must be (N_var,)[number of variables]
         mu = self.unbiased_mean()
@@ -167,7 +157,6 @@ class BootstrapSamples(np.ndarray):
     def correlation_matrix(self):
         """ Estimate of correlation matrix from the bootstrap samples
 
-        .. ldt-id:: BOOT-BootstrapSamples-correlation_matrix
         """
         assert(len(self.inner_shape()) == 1) # inner shape must be (N_var,)[number of variables]
         mu = self.unbiased_mean()
@@ -354,7 +343,6 @@ def parametric_gaussian_bts(mean: float, error: float, N_bts, seed=12345):
     Returns:
         np.ndarray: Bootstrap samples
 
-    .. ldt-id:: BOOT-parametric_gaussian_bts
     """
     np.random.seed(seed=seed)
     res = BootstrapSamples.from_sample(
@@ -392,7 +380,6 @@ def auto_binning(Cg: np.ndarray, lambda_output_file=lambda i: None):
         Cg (np.ndarray): MC chain (e.g. 1-dimensional "correlator" at one spacetime point, computed for each configuration)
         output_files_pattern (str): lambda function that takes 1 argument that is the index of the binning iteration
 
-    .. ldt-id:: BOOT-auto_binning
     """
     i = 0
     bin_size = 1
@@ -432,7 +419,6 @@ def uncorrelated_confs_to_bts(x, N_bts, seed: int):
     Returns:
         np.ndarray: Bootstrap samples
 
-    .. ldt-id:: BOOT-uncorrelated_confs_to_bts
     """
     N = x.shape[0]
     np.random.seed(seed=seed)
@@ -457,7 +443,6 @@ def correlated_confs_to_bts(Cg: np.ndarray, N_bts: int, seed=12345, bin_size = N
     Returns:
         np.ndarray: Bootstrap samples
 
-    .. ldt-id:: BOOT-correlated_confs_to_bts
     """
     if bin_size is None:
         # Applying optimal binning such that tau_int < 0.5

@@ -1,6 +1,5 @@
 """Fit of a 1d function of 1 variable
 
-.. ldt-id:: FIT-xyey-module
 """
 
 
@@ -26,7 +25,6 @@ def fit_xyey(
         method (str, optional): _description_. Defaults to "BFGS".
         Cov_y_inv: if != None is an estimate of the inverse of the covariance matrix of the y points (e.g. from the bootstrap samples)
 
-    .. ldt-id:: FIT-fit_xyey
     """
     def ansatz_casted(x, p):
         return np.array([ansatz(x[0], p)])
@@ -73,7 +71,6 @@ def polynomial_fit_xyey(
     ey: 1d array of errors on the y values
     Cov_y_inv: if != None is an estimate of the inverse of the covariance matrix of the y points
 
-    .. ldt-id:: FIT-polynomial_fit_xyey
     """
     assert(len(x.shape) == 1)
     assert(len(y.shape) == 1)

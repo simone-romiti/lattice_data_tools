@@ -20,7 +20,6 @@ class AbstractSamples(np.ndarray, metaclass=ABCMeta):
     ``np.mean``, ``np.std``, and ``np.average`` is blocked to prevent
     accidental misuse — call the concrete methods instead.
 
-    .. ldt-id:: SAMP-AbstractSamples
     """
 
     def __array_finalize__(self, obj):
@@ -34,7 +33,6 @@ class AbstractSamples(np.ndarray, metaclass=ABCMeta):
         equivalents directly on a resampling array is almost always a
         mistake.
 
-        .. ldt-id:: SAMP-AbstractSamples-__array_function__
         """
         if func in {np.mean, np.std, np.average}:
             raise TypeError(
@@ -46,7 +44,6 @@ class AbstractSamples(np.ndarray, metaclass=ABCMeta):
     def to_numpy(self) -> np.ndarray:
         """Return a plain ``np.ndarray`` view of this object.
 
-        .. ldt-id:: SAMP-AbstractSamples-to_numpy
         """
         return self.view(np.ndarray)
 
@@ -59,7 +56,6 @@ class AbstractSamples(np.ndarray, metaclass=ABCMeta):
         - **Bootstrap**: biased mean over the bootstrap replicates (rows 1…N_bts).
         - **Jackknife**: unbiased leave-one-out mean.
 
-        .. ldt-id:: SAMP-AbstractSamples-mean
         """
 
     @abstractmethod
@@ -71,5 +67,4 @@ class AbstractSamples(np.ndarray, metaclass=ABCMeta):
         - **Bootstrap**: standard deviation of the bootstrap replicates.
         - **Jackknife**: jackknife standard error (scaled by √(N−1)).
 
-        .. ldt-id:: SAMP-AbstractSamples-error
         """

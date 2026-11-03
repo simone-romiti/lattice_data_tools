@@ -14,7 +14,6 @@ def get_m_eff_log(C: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray: M_eff(t) = log(C(t)/C(t+1))
 
-    .. ldt-id:: EFF-get_m_eff_log
     """
 
     T = C.shape[0] ## temporal extent
@@ -31,7 +30,6 @@ def get_A_eff_log(C: np.ndarray, m_eff: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray: M_eff(t) = log(C(t)/C(t+1)), A_eff = C(t)*e^{m_eff*t}
 
-    .. ldt-id:: EFF-get_A_eff_log
     """
     T = C.shape[0] ## temporal extent
     ti = np.array([t for t in range(T-1)])
@@ -53,7 +51,6 @@ def get_m_eff_bkw(C: np.ndarray, T: int, p: int, avoid_instability=False):
         if True AND t>=1,
         M_eff(t) is replaced with the previous value M_eff(t-1)
 
-    .. ldt-id:: EFF-get_m_eff_bkw
     """
     form = backward_signal_ansatz_dict[p]
     T_ext = C.shape[0] ## temporal extent
@@ -88,7 +85,6 @@ def get_A_eff_bkw(C: np.ndarray, m_eff: np.ndarray, T: int, p: int):
     Effective Amplitude including the backward signal
     see eq. 6.57 of Gattringer & Lang
 
-    .. ldt-id:: EFF-get_A_eff_bkw
     """
     T_ext = m_eff.shape[0]
     form = lambda t: np.exp(-m_eff*t) + np.exp(-m_eff*(T-t))
@@ -110,7 +106,6 @@ def get_m_eff(C: np.ndarray, strategy: Literal["log", "cosh", "sinh"], T=None, a
     Returns:
         np.ndarray: array of effective mass values M_eff(t)
 
-    .. ldt-id:: EFF-get_m_eff
     """
     
     if strategy == "log":
@@ -141,7 +136,6 @@ def get_A_eff(C: np.ndarray, m_eff: np.ndarray, strategy: Literal["log", "cosh",
     Returns:
         np.ndarray: array of effective mass values M_eff(t)
 
-    .. ldt-id:: EFF-get_A_eff
     """
     
     if strategy == "log":
@@ -167,7 +161,6 @@ def get_dm_eff_log(C0: np.ndarray, dC: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray: `dM_eff(t) = - [R(t+1) - R(t)], where R(t) = dC(t)/C0(t)`
 
-    .. ldt-id:: EFF-get_dm_eff_log
     """
     
     R = dC/C0
@@ -189,7 +182,6 @@ def get_dm_eff_bkw(C0: np.ndarray, dC: np.ndarray, M0_eff: np.ndarray, T: int, p
               the user may want to fix it for all "t".
               In this case, pass M0_eff as a constant array
 
-    .. ldt-id:: EFF-get_dm_eff_bkw
     """
 
     if T==None:
@@ -224,7 +216,6 @@ def get_dm_eff(C0: np.ndarray, dC: np.ndarray, M0_eff: np.ndarray, strategy: Lit
     Returns:
         np.ndarray: array of effective mass values M_eff(t)
 
-    .. ldt-id:: EFF-get_dm_eff
     """
     
     if strategy == "log":
@@ -252,7 +243,6 @@ def fit_eff_curve(y_eff: np.ndarray, dy_eff: np.ndarray) -> np.float128:
     Returns:
         float: best fit value of y_eff
 
-    .. ldt-id:: EFF-fit_eff_curve
     """
     
     T = y_eff.shape[0]
@@ -266,7 +256,6 @@ def fit_eff_curve(y_eff: np.ndarray, dy_eff: np.ndarray) -> np.float128:
 def fit_eff_mass(m_eff: np.ndarray, dm_eff: np.ndarray) -> np.float128:
     """ alias for the fit to a generic effective curve
 
-    .. ldt-id:: EFF-fit_eff_mass
     """
     
     return fit_eff_curve(y_eff=m_eff, dy_eff=dm_eff)
