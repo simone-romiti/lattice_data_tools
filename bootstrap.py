@@ -369,6 +369,81 @@ def binning(Cg: np.ndarray, bin_size: int):
         return np.array([np.mean(Cg[(bin_size*i):i_next(i)]) for i in range(N_bins)]) # uncorrelated values
 #-------
 
+def binning_weights(Ng: int, n_bins: int) -> np.ndarray:
+    """Overlap weights for binning ``Ng`` configurations into ``n_bins`` bins.
+
+    The configuration indices are treated as unit intervals ``[i, i+1)`` on
+    the real line ``[0, Ng)``.  The bins have equal width ``w = Ng / n_bins``
+    and may have boundaries between two indices.  Entry ``(j, i)`` is the
+    length of the overlap between bin ``j`` and index interval ``i``: it is
+    ``1`` when the index is fully inside the bin, a fraction strictly between
+    ``0`` and ``1`` at the two boundary indices, and ``0`` otherwise.
+
+    Parameters
+    ----------
+    Ng : int
+        Number of configurations.
+    n_bins : int
+        Number of bins.  Must satisfy ``1 <= n_bins <= Ng``.
+
+    Returns
+    -------
+    np.ndarray
+        Array of shape ``(n_bins, Ng)``.  Every row sums to ``Ng / n_bins``.
+        Use :func:`binning_fixed_nbins` to obtain the weighted averages.
+    """
+    if not isinstance(Ng, (int, np.integer)) or Ng < 1:
+        raise ValueError(f"Ng must be a positive integer, got {Ng!r}")
+    if not isinstance(n_bins, (int, np.integer)) or not 1 <= n_bins <= Ng:
+        raise ValueError(
+            f"n_bins must be an integer with 1 <= n_bins <= Ng, got {n_bins!r}"
+        )
+
+    width = Ng / n_bins
+    edges = np.arange(n_bins + 1, dtype=float) * width
+    indices = np.arange(Ng, dtype=float)
+    left = np.maximum(indices[None, :], edges[:-1, None])
+    right = np.minimum(indices[None, :] + 1.0, edges[1:, None])
+    return np.clip(right - left, 0.0, None)
+
+
+def binning_fixed_nbins(Cg: np.ndarray, n_bins: int) -> np.ndarray:
+    """Bin ``Cg`` into a fixed number of bins of floating-point width.
+
+    Unlike :func:`binning`, the number of bins is fixed and the bin width
+    ``Ng / n_bins`` is generally non-integer.  Boundary configurations are
+    included with the fraction of their unit interval that lies inside the
+    bin, which makes the bin average a weighted average.
+
+    Parameters
+    ----------
+    Cg : np.ndarray
+        Data with shape ``(Ng, ...)``; the first axis is the configuration
+        index.
+    n_bins : int
+        Number of bins.  Must satisfy ``1 <= n_bins <= Ng``.
+
+    Returns
+    -------
+    np.ndarray
+        Weighted bin averages with shape ``(n_bins, ...)``.
+
+    Notes
+    -----
+    When ``n_bins`` divides ``Ng``, the width is an integer and the result is
+    identical to ``binning(Cg, bin_size=Ng // n_bins)``.
+    """
+    Cg = np.asarray(Cg)
+    if Cg.ndim == 0:
+        raise ValueError("Cg must have at least one dimension")
+    Ng = Cg.shape[0]
+    weights = binning_weights(Ng, n_bins)
+    totals = weights.sum(axis=1)
+    averaged = np.tensordot(weights, Cg, axes=(1, 0))
+    shape = (n_bins,) + (1,) * (Cg.ndim - 1)
+    return averaged / totals.reshape(shape)
+
+
 def auto_binning(Cg: np.ndarray, lambda_output_file=lambda i: None):
     """
     Automatic binning of a Monte Carlo (MC) chain according to the autocorrelation time.
