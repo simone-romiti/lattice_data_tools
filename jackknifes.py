@@ -1,6 +1,7 @@
 import numpy as np
 
 from lattice_data_tools import uwerr
+from lattice_data_tools.bootstrap import binning_weights
 
 class JackknifeSamples(np.ndarray):
     def __new__(cls, input_array):
@@ -37,6 +38,29 @@ class JackknifeSamples(np.ndarray):
         arr = np.array([np.average(np.delete(x, range(i*b, (i+1)*b)), axis=0) for i in range(N_jkf)])
         res = JackknifeSamples(arr)
         return res
+
+    @staticmethod
+    def from_uncorrelated_confs_fixed_nbins(x: np.ndarray, n_bins: int):
+        """Jackknife samples for a fixed number of fractional-weight bins.
+
+        Each row omits one bin from the overlap weights of
+        :func:`lattice_data_tools.bootstrap.binning_weights` and averages the
+        remaining configurations with their fractional weights.  When the bin
+        width is an integer divisor of the number of configurations, this is
+        identical to :meth:`from_uncorrelated_confs`.
+        """
+        x = np.asarray(x)
+        if x.ndim == 0:
+            raise ValueError("x must have at least one dimension")
+        Ng = x.shape[0]
+        weights = binning_weights(Ng, n_bins)
+        bin_sums = np.tensordot(weights, x, axes=(1, 0))
+        total = bin_sums.sum(axis=0)
+        total_weight = weights.sum()
+        denom = total_weight - weights.sum(axis=1)
+        shape = (n_bins,) + (1,) * (x.ndim - 1)
+        arr = (total - bin_sums) / denom.reshape(shape)
+        return JackknifeSamples(arr)
 
     @staticmethod
     def from_correlated_confs(x: np.ndarray, N_jkf: int, output_file=None):
