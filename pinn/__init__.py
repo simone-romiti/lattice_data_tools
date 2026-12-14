@@ -28,11 +28,27 @@ the core utilities (`get_exp_iA`, etc.), ask the user first.
 
 from .network import RealMLP, RealLCNNMLP, make_real_wavefunction
 from .envelope import EnvelopeWavefunction, analytic_envelope_alpha
-from .hamiltonian import KogutSusskindHamiltonian, single_link_HB, compute_HB
-from .sampling import haar_configs, langevin_configs
+from .hamiltonian import (
+    KogutSusskindHamiltonian,
+    single_link_HB,
+    compute_HB,
+    electric_coefficient,
+)
+from .sample import haar_configs, langevin_configs, wilson_log_p
 from .loss import se_residue_loss, normalization_loss, total_loss
-from .convergence import check_plateau, PLATEAU_REACHED, CONTINUE_TRAINING, STUCK, NOT_CONVERGED
-from .verification import fresh_config_verification, VERIFIED, OVERFIT
+from .convergence import (
+    check_plateau,
+    PLATEAU_REACHED,
+    CONTINUE_TRAINING,
+    STUCK,
+    NOT_CONVERGED,
+    LOSS_STILL_DECREASING,
+)
+from .verification import (
+    fresh_config_verification,
+    gate_a_truth_test,
+    local_energies,
+)
 from .plaquette import plaquette_expectation, plaquette_smoothness_check
 
 __all__ = [
@@ -47,9 +63,11 @@ __all__ = [
     "KogutSusskindHamiltonian",
     "single_link_HB",
     "compute_HB",
+    "electric_coefficient",
     # sampling
     "haar_configs",
     "langevin_configs",
+    "wilson_log_p",
     # loss
     "se_residue_loss",
     "normalization_loss",
@@ -60,10 +78,11 @@ __all__ = [
     "CONTINUE_TRAINING",
     "STUCK",
     "NOT_CONVERGED",
+    "LOSS_STILL_DECREASING",
     # verification
     "fresh_config_verification",
-    "VERIFIED",
-    "OVERFIT",
+    "gate_a_truth_test",
+    "local_energies",
     # plaquette
     "plaquette_expectation",
     "plaquette_smoothness_check",

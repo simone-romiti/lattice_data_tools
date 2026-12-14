@@ -75,8 +75,8 @@ def compute_HB(U: GaugeConfiguration) -> torch.Tensor:
 
     plaq = WilsonLoopsGenerator.plaquettes(U=U)  # (..., L1..Ld, ndims**2, Nc, Nc)
     re_tr = suN_ReTr(plaq)
-    # Sum over plaquette indices. re_tr has shape (..., n_plaquettes).
-    return (1.0 - re_tr).sum(dim=-1)
+    # Sum over every lattice site and every plaquette orientation.
+    return (1.0 - re_tr).reshape(U.batch_size, -1).sum(dim=-1)
 
 
 def suN_ReTr(W: torch.Tensor) -> torch.Tensor:
@@ -87,7 +87,9 @@ def suN_ReTr(W: torch.Tensor) -> torch.Tensor:
     """
     import lattice_data_tools.links.suN as suN
 
-    return suN.get_ReTr(W=W)
+    # get_ReTr keeps the tensor subclass (ColorMatrix) of its input; strip it
+    # so that arithmetic like ``(1 - ReTr) * psi`` works on plain tensors.
+    return suN.get_ReTr(W=W).as_subclass(torch.Tensor)
 
 
 class KogutSusskindHamiltonian:
@@ -112,7 +114,7 @@ class KogutSusskindHamiltonian:
     La_squared_per_link : callable, optional
         The canonical 2nd-order Lie derivative routine. If None, it is
         built lazily from the gauge configuration on first use (requires
-        `from lattice_data_tools.links.lie_derivatives import ...`).
+        `from lattice_data_tools.links.canonical_momenta_squared import ...`).
     """
 
     def __init__(
@@ -141,7 +143,7 @@ class KogutSusskindHamiltonian:
         """
         if self._La_squared_per_link is None:
             # Lazy construction from the canonical momenta machinery.
-            from lattice_data_tools.links.lie_derivatives import (
+            from lattice_data_tools.links.canonical_momenta_squared import (
                 WithAutodifferentiation,
             )
 
@@ -172,7 +174,7 @@ class KogutSusskindHamiltonian:
         such as `H_psi = H_E_psi + 0.0 * beta` is a latent bug for the
         next phase.
         """
-        H_E = self.H_E_psi(psi, U)
-        H_B = self.H_B_value(U)
-        psi_val = psi(U)
+        psi_val = psi(U).reshape(U.batch_size, 1)
+        H_E = self.H_E_psi(psi, U).reshape(U.batch_size, 1)
+        H_B = self.H_B_value(U).reshape(U.batch_size, 1)
         return H_E + (self.beta ** 2) * H_B * psi_val

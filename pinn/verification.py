@@ -1,57 +1,93 @@
+"""Fresh-configuration verification for PINN eigenstates.
+
+A trained eigenstate must reproduce its energy on configurations that were
+*not* used for training.  These helpers implement that check (and the
+``beta = 0`` analytic truth test) with the real sampler in
+:mod:`lattice_data_tools.pinn.sample`.
+"""
+
+from __future__ import annotations
+
+import typing
+
 import torch
-import numpy as np
-from .envelope import EnvelopeWavefunction, analytic_envelope_alpha
-from .hamiltonian import KogutSusskindHamiltonian, electric_coefficient
-from .links.configuration import GaugeConfiguration
-import random
+
+from ..links.configuration import GaugeConfiguration
+from .sample import haar_configs, langevin_configs
+
+
+def local_energies(
+    psi: typing.Callable[[GaugeConfiguration], torch.Tensor],
+    H: typing.Any,
+    U: GaugeConfiguration,
+) -> torch.Tensor:
+    """Per-configuration local energy ``<psi|H|psi> / <psi|psi>`` (real)."""
+    psi_val = psi(U).reshape(U.batch_size, -1)
+    H_psi = H.H_psi(psi, U).reshape(U.batch_size, -1)
+    num = (psi_val.conj() * H_psi).real.sum(dim=-1)
+    den = (psi_val.conj() * psi_val).real.sum(dim=-1).clamp_min(
+        torch.finfo(psi_val.real.dtype).tiny
+    )
+    return num / den
+
 
 def fresh_config_verification(
-    model: KogutSusskindHamiltonian,
+    psi: typing.Callable[[GaugeConfiguration], torch.Tensor],
+    H: typing.Any,
     E: float,
     Nc: int,
-    L_mu: list[int] = [],
+    L_mu: typing.Sequence[int],
     n_fresh: int = 20,
     seed: int = 0,
-    elec_coeff: float = 1.0,
+    beta: float = 0.0,
     eps_eh_fresh: float = 1e-3,
-):
+    configs_type: str = "haar",
+    U_fresh: typing.Optional[GaugeConfiguration] = None,
+) -> dict:
+    """Check ``|<H>_fresh - E| < eps_eh_fresh`` on new configurations.
+
+    ``U_fresh`` may be supplied (e.g. a Langevin sample from ``log|psi|^2``);
+    otherwise fresh Haar configurations are drawn with ``seed``.
+    Returns a dict with the gate flag, the mean/std local energy and the
+    absolute difference from ``E``.
     """
-    Sample NEW Langevin configs (different seed) and compute expectation ⟨H_total⟩.
-    A global expectation value ⟨H_total⟩ is computed by averaging ⟨ψ|H_total|ψ⟩ over configurations from fresh_configs.
-    It returns a dict with verification metrics.
-    """
-    rng = random.Random(seed)
-    configs = langevin_configs("temp_dir", Nc=Nc, L_mu=L_mu, n_fresh=n_fresh, seed=seed)
-    # Generate new configs with different seed
-    fresh_configs = gauge_conf.sample_step(config=random.choice(configs))
-    model.set_beta(beta=0.5)  # For sanity check, set a mid-beta
-    psi_batch = [model.sample_step(config=config) for config in fresh_configs]
-    H_total_batch = [model.H_psi(psi_val, gauge_conf=config) for psi_val in psi_batch]
-    mean_he = np.mean(torch.stack(H_total_batch))
-    std_he = np.std(torch.stack(H_total_batch))
+    if U_fresh is None:
+        U_fresh = haar_configs(Nc=Nc, L_mu=L_mu, n_configs=n_fresh, seed=seed)
+
+    H.set_beta(float(beta))
+    E_loc = local_energies(psi, H, U_fresh)
+    mean_e = float(E_loc.mean())
+    std_e = float(E_loc.std()) if E_loc.numel() > 1 else 0.0
     return {
-        "verified": mean_he < eps_eh_fresh,
-        "HE_fresh": mean_he,
-        "|E - HE_fresh|": abs(E - mean_he),
-        "std_Hloc": np.std(torch.stack(H_total_batch))
+        "verified": abs(mean_e - float(E)) < float(eps_eh_fresh),
+        "configs_type": configs_type,
+        "n_fresh": int(U_fresh.batch_size),
+        "E_fresh": mean_e,
+        "std_Hloc": std_e,
+        "|E - E_fresh|": abs(mean_e - float(E)),
+        "beta": float(beta),
     }
 
+
 def gate_a_truth_test(
+    psi: typing.Callable[[GaugeConfiguration], torch.Tensor],
+    H: typing.Any,
+    E: float,
     Nc: int,
-    L_mu: list[int] = [],
-    eigenstates: list[torch.Tensor] = [],
-    elec_coeff: float = 1.0,
-):
+    L_mu: typing.Sequence[int],
+    n_configs: int = 8,
+    seed: int = 0,
+    atol: float = 1e-6,
+) -> dict:
+    """At ``beta = 0`` check ``H_E psi = E psi`` on sampled configurations.
+
+    This is the analytic strong-coupling truth test: the seeded state must be
+    an exact eigenstate of the electric Hamiltonian, so the residual must
+    vanish to machine precision.
     """
-    Verify analytic eigenstates at beta=0: for each eigenstate, compute H_E·ψ/ψ and check it equals E_0.
-    """
-    for state_idx, state in enumerate(eigenstates):
-        # Theoretical H_E_psi / psi_analytic should equal E(state)[n_state_idx]
-        # For each eigenstate at beta=0, compute H_E_psi at low beta
-        # Need analytic_envelope_alpha(beta=0)=1.0 so should converge to E(state)
-        if beta == 0:
-            he_psi_theo = ...  # need implementation to compute H_E_psi at beta≈0
-            he_sim = model.H_psi(psi_analytic(eigenstate, beta=0.0), U_conf=U_conf)
-            if not torch.allclose(he_sim, E[state_idx], atol=1e-6):
-                return {"pass": False, "state_idx": state_idx}
-    return {"pass": True, "state_indices": []}
+    U = haar_configs(Nc=Nc, L_mu=L_mu, n_configs=n_configs, seed=seed)
+    H.set_beta(0.0)
+    psi_val = psi(U).reshape(U.batch_size, -1)
+    H_psi = H.H_psi(psi, U).reshape(U.batch_size, -1)
+    res = (H_psi - float(E) * psi_val).abs().max().item()
+    return {"pass": bool(res < atol), "max_residual": float(res), "atol": float(atol)}

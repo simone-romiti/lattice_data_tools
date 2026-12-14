@@ -1,6 +1,8 @@
-import torch
-import numpy as np
-from .envelope import EnvelopeWavefunction, analytic_envelope_alpha
-from .hamiltonian import KogutSusskindHamiltonian, electric_coefficient
-from .links.configuration import GaugeConfiguration
-from .links.lie_derivatives import WithAutodifferentiation
+"""Backwards-compatible import shim for the sampling helpers.
+
+The implementations live in :mod:`lattice_data_tools.pinn.sample`.
+"""
+
+from .sample import haar_configs, langevin_configs, wilson_log_p
+
+__all__ = ["haar_configs", "langevin_configs", "wilson_log_p"]
