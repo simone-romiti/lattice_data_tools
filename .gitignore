@@ -1,5 +1,8 @@
 
 
+build/
+old/
+
 *.Rhistory
 *__pycache__*
 *.pyc
@@ -25,6 +28,8 @@ doc
 *.rst.*
 *.inv
 *.bat
+
+/**/*.egg-info
 
 # quarto rendering
 *.ipynb

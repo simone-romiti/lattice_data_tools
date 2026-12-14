@@ -1,7 +1,24 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "lattice-data-tools"
 version = "0.1.0"
+description = "Tools to produce and analyse lattice gauge theory data"
+readme = "README.md"
 requires-python = ">=3.9"
+authors = [
+    { name = "Simone Romiti", email = "simone.romiti.1994@gmail.com" },
+]
+keywords = [
+    "lattice QCD",
+    "lattice gauge theory",
+    "physics",
+    "statistics",
+    "bootstrap",
+    "correlators",
+]
 dependencies = [
     "numpy",
     "scipy",
@@ -12,27 +29,92 @@ dependencies = [
     "pandas",
     "dill",
     "pyyaml",
+    "numba",
+    "tqdm",
 ]
 
-[project.urls]
-repository = "https://github.com/simone-itpkaon/lattice_data_tools"
-
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["*"]
-
 [project.optional-dependencies]
-dev = ["pytest", "pytest-cov"]
+dev = ["pytest", "pytest-cov", "ruff"]
+# machine-learning tests and demos (LCNN, Langevin, PINN) need torch:
+torch = ["torch"]
 
+[project.urls]
+Repository = "https://github.com/simone-romiti/lattice_data_tools"
+Documentation = "https://github.com/simone-romiti/lattice_data_tools/tree/main/doc"
+
+# ---------------------------------------------------------------------------
+# Packaging of a *flat layout* repository
+# ---------------------------------------------------------------------------
+# The repository root IS the package `lattice_data_tools` (the top-level
+# `__init__.py` sits at the root). The `package-dir` prefix mapping tells
+# setuptools that the package `lattice_data_tools` and all its subpackages
+# (`lattice_data_tools.fit`, ...) live at the repository root, so that
+#     pip install -e .
+# makes `import lattice_data_tools` work from anywhere.
+# NOTE: when adding a new library subpackage, append it to the list below.
+[tool.setuptools]
+package-dir = { "lattice_data_tools" = "." }
+packages = [
+    "lattice_data_tools",
+    "lattice_data_tools.autodifferentiation",
+    "lattice_data_tools.experimental",
+    "lattice_data_tools.fit",
+    "lattice_data_tools.fit.legacy",
+    "lattice_data_tools.gm2",
+    "lattice_data_tools.gm2.HLbL",
+    "lattice_data_tools.gm2.HVP",
+    "lattice_data_tools.links",
+    "lattice_data_tools.links.experimental",
+    "lattice_data_tools.links.momenta",
+    "lattice_data_tools.machine_learning",
+    "lattice_data_tools.model_averaging",
+    "lattice_data_tools.nested_sampling",
+    "lattice_data_tools.nested_sampling.old",
+    "lattice_data_tools.old",
+    "lattice_data_tools.old.with_pytorch",
+    "lattice_data_tools.p2gg",
+    "lattice_data_tools.physical_point",
+    "lattice_data_tools.pinn",
+    "lattice_data_tools.plotting",
+    "lattice_data_tools.plotting.with_matplotlib",
+    "lattice_data_tools.plotting.with_plotly",
+    "lattice_data_tools.plotting.with_plotnine",
+]
+
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+# Fast unit tests live in `tests/unit` and run on every push (see
+# .github/workflows/tests.yml). The remaining `tests/<domain>` folders contain
+# example/demo scripts (plots, ML training, ...) to be run manually.
 [tool.pytest.ini_options]
-testpaths = ["test"]
-python_files = [
-	     "Luescher_condition.py",
-	     "covariance_matrix_bts.py"
-	     ]
-python_functions = ["test_*"]
-addopts = "-v"
+testpaths = ["tests/unit"]
+python_files = ["test_*.py"]
+addopts = "-ra --strict-markers --tb=short"
+markers = [
+    "slow: long-running tests (deselect with '-m \"not slow\"')",
+    "torch: requires the optional `torch` extra (pip install -e '.[torch]')",
+]
 
-[build-system]
-requires = ["setuptools>=61.0"]
-build-backend = "setuptools.build_meta"
+# ---------------------------------------------------------------------------
+# Lint (kept minimal on purpose: catch real breakage, no style churn on the
+# legacy code base)
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+extend-exclude = [
+    "doc",
+    "AI_setup",
+    "old",
+    "experimental",
+    "tests/old",
+]
+
+[tool.ruff.lint]
+select = [
+    "E9",  # syntax errors
+    "F63", # invalid comparison (e.g. `x == None or x == None`)
+    "F7",  # syntax error in forward annotation
+    "F82", # undefined names
+]

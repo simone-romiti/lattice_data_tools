@@ -46,12 +46,16 @@ class LCNN_MLP(torch.nn.Module):
         example_output = LCNN_layer.all_layers_with_CB_AND_Tr(U=U, omega_CB=self.omega_CB, beta=self.beta).flatten(start_dim=1)
         N_input_MLP = 2 * example_output.shape[1] # real and imaginary parts are fed as separate real features
 
-        self.MLP_layer = torch.nn.Sequential(
-            torch.nn.Linear(N_input_MLP, N_neurons[0], dtype=dtype),
-            act_fun_MLP,
-            *[torch.nn.Sequential(torch.nn.Linear(N_neurons[i], N_neurons[i+1], dtype=dtype), act_fun_MLP) for i in range(N_hidden - 1)],
-            torch.nn.Linear(N_neurons[-1], 1, dtype=dtype)
-        ).to(device=U.device)
+        if N_hidden == 0:
+            # No hidden layers: direct linear mapping from LCNN features to output
+            self.MLP_layer = torch.nn.Linear(N_input_MLP, 1, dtype=dtype).to(device=U.device)
+        else:
+            self.MLP_layer = torch.nn.Sequential(
+                torch.nn.Linear(N_input_MLP, N_neurons[0], dtype=dtype),
+                act_fun_MLP,
+                *[torch.nn.Sequential(torch.nn.Linear(N_neurons[i], N_neurons[i+1], dtype=dtype), act_fun_MLP) for i in range(N_hidden - 1)],
+                torch.nn.Linear(N_neurons[-1], 1, dtype=dtype)
+            ).to(device=U.device)
 
     def forward(self, U: GaugeConfiguration):
         after_LCNN = self.LCNN_layer.all_layers_with_CB_AND_Tr(U=U, omega_CB=self.omega_CB, beta=self.beta)

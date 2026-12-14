@@ -197,7 +197,9 @@ class LCNN(torch.nn.Module):
         # building the anti-hermitian part of W --> i*W_ah lies in the algebra su(N)
         iWah = self.project_to_algebra(W) # W projected to the Lie algebra of the group
         # NOTE: arg_exp has to be hermitean --> we need the `1j` included in iWah
-        arg_exp = torch.einsum("mi,...iab->...mab", beta, iWah)
+        # beta is real-valued, while iWah is complex: cast beta to the complex type
+        # of iWah (torch>=2 does not promote real*complex in einsum automatically).
+        arg_exp = torch.einsum("mi,...iab->...mab", beta.to(iWah.dtype), iWah)
         return arg_exp
     #---
     def exp_ibetaWah(self, W: LocallyGaugeCovariant, beta: torch.Tensor):
