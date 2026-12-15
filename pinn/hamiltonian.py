@@ -122,10 +122,14 @@ class KogutSusskindHamiltonian:
         Nc: int,
         geometry: str = "single_link",
         La_squared_per_link: typing.Optional[typing.Callable] = None,
+        electric_coeff: typing.Optional[float] = None,
     ) -> None:
         self.Nc = int(Nc)
         self.geometry = geometry
-        self.electric_coeff = electric_coefficient(self.Nc)
+        # GATE A callers pass electric_coeff=2 (U(1)) or 1 (SU(N)); the
+        # legacy default remains electric_coefficient(Nc)=2Nc.
+        self.electric_coeff = (electric_coefficient(self.Nc)
+                               if electric_coeff is None else float(electric_coeff))
         self._La_squared_per_link = La_squared_per_link
         self.beta = 1.0  # set by set_beta()
 
@@ -134,7 +138,7 @@ class KogutSusskindHamiltonian:
         self.beta = float(beta)
 
     def H_E_psi(self, psi: typing.Callable, U) -> torch.Tensor:
-        """Electric term applied to psi: N_c * sum_{x,mu,a} L_a^2 psi.
+        """Electric term applied to psi: electric_coeff * sum_{x,mu,a} L_a^2 psi.
 
         `psi` is a callable taking U and returning a complex128 tensor.
         `La_squared_per_link` is the canonical 2nd-order Lie derivative
@@ -150,12 +154,10 @@ class KogutSusskindHamiltonian:
             cm = WithAutodifferentiation(U=U)
             self._La_squared_per_link = cm.get_La2_per_link
 
-        # La_squared_per_link returns (batchsize, Ng) of d^2 psi / d omega_a^2.
+        # La_squared_per_link returns the per-link average (H_E/n_links),
+        # shape (batchsize, Ng).  Multiply by n_links to recover the total H_E.
         La2 = self._La_squared_per_link(psi, U)
-        # Sum over the generator index a, then apply the FIXED electric
-        # coefficient 2 * Nc (so H_E = N_c * sum_a L_a^2 for U(1) where
-        # La^2 returns n^2/2).
-        return self.electric_coeff * La2.sum(dim=-1)
+        return self.electric_coeff * U.n_links * La2.sum(dim=-1)
 
     def H_B_value(self, U) -> torch.Tensor:
         """Magnetic term (a scalar observable per config), NOT applied to psi."""
@@ -166,7 +168,7 @@ class KogutSusskindHamiltonian:
     def H_psi(self, psi: typing.Callable, U) -> torch.Tensor:
         """FULL Hamiltonian applied to psi, with the CURRENT beta.
 
-        H_psi = N_c * H_E_psi(psi, U) + beta^2 * H_B_value(U) * psi(U)
+        H_psi = electric_coeff * H_E_psi(psi, U) + beta^2 * H_B_value(U) * psi(U)
 
         Even where H_B happens to vanish (multi-link 1D, which is
         DISCARDED anyway), the beta^2 * H_B * psi term MUST be present

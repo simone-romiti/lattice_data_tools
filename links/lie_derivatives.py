@@ -159,135 +159,28 @@ class LieDerivatives:
 
     
     def La_squared_per_link(self, f: typing.Callable, U: GaugeConfiguration):
-        """
-        Returns ${ \\sum_{x,\\mu} L_a^2(x,\\mu) f(U) }$
-        NOTE: the index `a` is NOT summed over.
-        
-        `f(U)` should return a tensor of shape (batchsize,1)
-        """
-        batchsize = U.batch_size # number of configurations
-        Nc = U.Nc # number of colors
-        Ng = U.Ng
-        n_links = U.n_links # number of links
-        #tau_a = self.tau[a,:,:]
-        d, M = torch.linalg.eigh(self.tau)  # diagonalization of the generator tau_a
-        omega = torch.tensor(0.0, requires_grad=True, dtype=U.real.dtype, device=U.device)
-        phase = omega*d
-        exp_iphase = torch.exp(-1j * phase)
-        exp_iD = torch.diag_embed(exp_iphase)
-        V = (M @ exp_iD @ M.adjoint()) #.expand(n_links, Nc, Nc)
-        Id = torch.eye(Nc).to(device=U.device)
-        Id_arr = Id.expand(n_links, Nc, Nc)
-        single_conf_shape = (1, *U.shape[1:])
-        def f_bai(Ub, Va, i):
-            Ub_flat = Ub.reshape(n_links, Nc, Nc)
-            e_i = torch.nn.functional.one_hot(i, n_links).to(dtype=U.dtype, device=U.device)
-            Va_arr = Id_arr + torch.einsum("ab,i->iab", Va-Id, e_i)
-            VaU_i = (Va_arr @ Ub_flat).reshape(*(single_conf_shape))
-            f_VaU = f(GaugeConfiguration(VaU_i))/n_links
-            return f_VaU
-        #---
-        f_vmap = torch.func.vmap(
-            torch.func.vmap(
-                torch.func.vmap(
-                    f_bai,
-                    in_dims=(None, None, 0) # over link index
-                ),
-                in_dims=(None, 0, None) # over generators
-            ),
-            in_dims=(0, None, None) # over configurations
-        )
-        f_arr = f_vmap(U.as_subclass(torch.Tensor), V, torch.arange(n_links))
-        sum_f = f_arr.sum()
-        f_is_real = not torch.is_complex(sum_f)
-    
-        # \\sum_i \\partial_{x_i} f : directional derivative along (1,...,1)
-        if f_is_real:
-            dir_der = torch.autograd.grad(sum_f, omega, create_graph=True)[0]
-            laplacian_b = torch.autograd.grad(dir_der, omega, create_graph=True)[0]
-        else:
-            Re_dir_der = torch.autograd.grad(sum_f.real, omega, create_graph=True)[0]
-            Im_dir_der = torch.autograd.grad(sum_f.imag, omega, create_graph=True)[0]
-            Re_laplacian_b = torch.autograd.grad(Re_dir_der, omega, create_graph=True)[0]
-            Im_laplacian_b = torch.autograd.grad(Im_dir_der, omega, create_graph=True)[0]
-            laplacian_b = Re_laplacian_b + 1j*Im_laplacian_b
-        #---
-        La2_tensor = - laplacian_b # accounting for the two factors `i`
-        return La2_tensor
+        """Per-link average ${ (1/n_links) \\sum_{x,\\mu} L_a^2(x,\\mu) f(U) }$.
 
+        Delegates to the autograd implementation in
+        ``canonical_momenta_squared.WithAutodifferentiation``.  The vmap
+        implementation that used to live here had a different generator
+        normalisation and divided by ``n_links``; delegation keeps one
+        convention (GATE A: 4C_f = 2, 3, 16/3 before the e_g factor).
+        """
+        from .canonical_momenta_squared import WithAutodifferentiation
+        return WithAutodifferentiation(U).get_La2_per_link(f, U)
 
     def La_squared_per_link_FD(self, f: typing.Callable, U: GaugeConfiguration, eps: float = 1e-8):
+        """Per-link average via finite differences.
+
+        Delegates to ``WithFiniteDifferences.get_La2_per_link`` so the FD and
+        AD paths share one generator/batch convention.  The return shape is
+        ``(batchsize, Ng)`` and the value is
+        ``(1/n_links) sum_{x,mu} L_a^2 f``; multiply by ``n_links`` for the
+        total electric term.
         """
-        Returns ${ \\sum_{x,\\mu} L_a^2(x,\\mu) f(U) }$ via Finite Differences.
-        NOTE: the index `a` is NOT summed over.
-
-        Uses the second-order central difference approximation:
-            L_a^2 f(U) ≈ [f(e^{+i eps tau_a} U) - 2f(U) + f(e^{-i eps tau_a} U)] / eps^2
-
-        `f(U)` should return a tensor of shape (batchsize,1)
-        """
-        Nc = U.Nc
-        Ng = U.Ng
-        n_links = U.n_links
-        Id = torch.eye(Nc, dtype=U.dtype, device=U.device)
-        Id_arr = Id.expand(n_links, Nc, Nc)
-
-        # Compute Va(+eps) and Va(-eps): the group elements e^{±i eps tau_a}
-        # Use matrix exponential via diagonalization: tau_a = M D M†, e^{i w tau_a} = M e^{i w D} M†
-        d, M = torch.linalg.eigh(self.tau)
-
-        def make_V(omega: float):
-            phase = omega * d
-            exp_iD = torch.diag_embed(torch.exp(-1j * phase).to(dtype=U.dtype))
-            return M @ exp_iD @ M.adjoint()
-
-        single_conf_shape = (1, *U.shape[1:])
-        def f_bai(Ub, Va, i):
-            Ub_flat = Ub.reshape(n_links, Nc, Nc)
-            # Apply Va to link i, leaving all other links unchanged.
-            e_i = torch.nn.functional.one_hot(i, n_links).to(dtype=U.dtype, device=U.device)
-            Va_arr = Id_arr + torch.einsum("ab,i->iab", Va - Id, e_i)
-            VaU_i = (Va_arr @ Ub_flat).reshape(*single_conf_shape)
-            return f(GaugeConfiguration(VaU_i))/n_links/Ng
-        #---
-  
-        f_vmap = torch.func.vmap(
-            torch.func.vmap(
-                torch.func.vmap(
-                    f_bai,
-                    in_dims=(None, None, 0) # over link index
-                ),
-                in_dims=(None, 0, None) # over generators
-            ),
-            in_dims=(0, None, None) # over configurations
-        )
-        
-        omega = torch.tensor(0.0, requires_grad=True, dtype=U.real.dtype, device=U.device)
-        Va_p1 = make_V(+eps +omega)   # e^{+i eps tau_a}
-        Va_m1 = make_V(-eps +omega)   # e^{-i eps tau_a}
-        Va_0 = make_V(+omega)   # e^{-i eps tau_a}
-        f_plus  = f_vmap(U.as_subclass(torch.Tensor), Va_p1 , torch.arange(n_links)).sum()   # sum_i f(Va(+eps) . U_i)
-        f_minus = f_vmap(U.as_subclass(torch.Tensor), Va_m1, torch.arange(n_links)).sum()  # sum_i f(Va(-eps) . U_i)
-        # f_0     = f_vmap(U.as_subclass(torch.Tensor), Va_0, torch.arange(n_links)).sum()  # sum_i f(Va(-eps) . U_i)
-
-        # Central difference: [f(+eps) - 2f(U) + f(-eps)] / eps^2
-        #laplacian_b = (f_plus - 2 * f_0 + f_minus) / (eps ** 2)
-        # return laplacian_b
-
-        dir_der = (f_plus - f_minus)/(2.0*eps)
-        # dir_der = (f_plus - f_0)/eps
-
-        f_is_real = not torch.is_complex(dir_der)
-        if f_is_real:
-            laplacian_b = torch.autograd.grad(dir_der, omega)[0]
-        else:
-            Re_laplacian_b  = torch.autograd.grad(dir_der.real, omega, create_graph=True)[0]
-            Im_laplacian_b  = torch.autograd.grad(dir_der.imag, omega)[0]
-            laplacian_b  = Re_laplacian_b + 1j*Im_laplacian_b
-            
-        La2_tensor = - Ng * laplacian_b  # accounting for the two factors `i`
-        return La2_tensor
-
+        from .canonical_momenta_squared import WithFiniteDifferences
+        return WithFiniteDifferences(U).get_La2_per_link(f, U, eps=eps)
 
     def La_squared_FD_expansion(self, f: typing.Callable, U: GaugeConfiguration, CM: CanonicalMomenta, eps: float = 1e-8):
         n_links = U.n_links
@@ -301,7 +194,7 @@ class LieDerivatives:
         Up = GaugeConfiguration(V @ U)
         fp = f(Up)
         La2_f = (fp - f0 - 1j*eps*La_f)/(eps**2/2.0)
-        return La2_f/n_links
+        return La2_f
     
     def La_squared_per_link_FD_fast(self, a: int, f: typing.Callable, U: GaugeConfiguration, f_is_real: bool, eps: float = 1e-8):
         """ Faster implementation of La_squared_per_link_FD() but that uses more memory """
@@ -352,7 +245,7 @@ class LieDerivatives:
         # f_plus_all, f_minus_all, f_0_all = all_results.chunk(3, dim=0)
 
         all_configs = torch.cat([VaU_plus, VaU_minus], dim=0)
-        all_results = f(GaugeConfiguration(all_configs))/n_links   # (3 * batchsize * n_links, 1)
+        all_results = f(GaugeConfiguration(all_configs))   # (3 * batchsize * n_links, 1)
         f_plus_all, f_minus_all = all_results.chunk(2, dim=0)
 
         # Sum over links, then central difference
@@ -368,7 +261,7 @@ class LieDerivatives:
             Im_laplacian = torch.autograd.grad(dir_der.imag, omega)[0]
             laplacian = Re_laplacian + 1j*Im_laplacian
            
-        return laplacian.unsqueeze(-1)  # (batchsize, 1)
+        return (laplacian / n_links).unsqueeze(-1)  # per-link (batchsize, 1)
 
 
     def R_a(self, f: typing.Callable[[GaugeConfiguration], ColorMatrix], U: GaugeConfiguration):

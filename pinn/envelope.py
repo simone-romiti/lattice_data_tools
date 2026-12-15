@@ -67,11 +67,13 @@ class EnvelopeWavefunction(torch.nn.Module):
         psi_analytic: typing.Callable,
         psi_net: torch.nn.Module,
         c: float = 0.5,
+        one_minus_alpha: bool = False,
     ) -> None:
         super().__init__()
         self.psi_analytic = psi_analytic
         self.psi_net = psi_net
         self.c = c
+        self.one_minus_alpha = bool(one_minus_alpha)
         self.alpha_value: float = 1.0  # set by set_beta()
 
     def set_beta(self, beta: float) -> None:
@@ -81,13 +83,14 @@ class EnvelopeWavefunction(torch.nn.Module):
 
     def forward(self, U: typing.Union[GaugeConfiguration, torch.Tensor]) -> torch.Tensor:
         """Return psi(U) = alpha * psi_analytic(U) + psi_net(U) (complex128)."""
-        psi_a = self.psi_analytic(U)
-        psi_n = self.psi_net(U)
+        psi_a = self.psi_analytic(U).reshape(-1)
+        psi_n = self.psi_net(U).reshape(-1)
         # alpha is a fixed scalar (no grad); broadcast over the batch.
         alpha = torch.as_tensor(
             self.alpha_value, dtype=psi_a.dtype, device=psi_a.device
         )
-        return alpha * psi_a + psi_n
+        net_coeff = (1.0 - alpha) if self.one_minus_alpha else alpha.new_tensor(1.0)
+        return alpha * psi_a + net_coeff * psi_n
 
     def envelope_weight(self) -> float:
         """Return the current analytic weight alpha (for logging)."""

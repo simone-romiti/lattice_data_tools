@@ -74,6 +74,16 @@ class RealMLP(torch.nn.Module):
         return out_real.to(torch.complex128)
 
 
+class _CallableActivation(torch.nn.Module):
+    """Wrap a bare callable so it can be used inside nn.Sequential."""
+    def __init__(self, fn: typing.Callable) -> None:
+        super().__init__()
+        self.fn = fn
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.fn(x)
+
+
 class RealLCNNMLP(torch.nn.Module):
     """LCNN + MLP wavefunction with trig activation and a SINGLE REAL output.
 
@@ -92,8 +102,8 @@ class RealLCNNMLP(torch.nn.Module):
         self,
         U: GaugeConfiguration,
         LCNN_layer,
-        LCNN_N_in: int,
         LCNN_N_out: int,
+        LCNN_N_in: typing.Optional[int] = None,   # accepted for backward compatibility; LCNN_MLP infers it
         N_hidden: int = 2,
         N_neurons: typing.List[int] = (32, 32),
         seed: int = 0,
@@ -104,16 +114,17 @@ class RealLCNNMLP(torch.nn.Module):
         # (LCNN_MLP pulls in the full lattice_data_tools ML stack).
         from lattice_data_tools.machine_learning.lcnn_mlp import LCNN_MLP
 
+        # LCNN_MLP requires an nn.Module in nn.Sequential, not a bare function.
+        act = activation if isinstance(activation, torch.nn.Module) else _CallableActivation(activation)
         # Use trig (sin) as the MLP activation, NOT the upstream default tanh.
         self._base = LCNN_MLP(
             U=U,
             LCNN_layer=LCNN_layer,
-            LCNN_N_in=LCNN_N_in,
             LCNN_N_out=LCNN_N_out,
             N_hidden=N_hidden,
             N_neurons=list(N_neurons),
             seed=seed,
-            act_fun_MLP=activation,
+            act_fun_MLP=act,
         )
 
     def forward(self, U: GaugeConfiguration) -> torch.Tensor:

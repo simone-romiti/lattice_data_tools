@@ -40,8 +40,8 @@ class WithAutodifferentiation(CanonicalMomenta):
     #---
     def get_La2_per_link(self, f: typing.Callable, U: GaugeConfiguration):
         """
-        Returns, for each configuration and each `a`,
-        ${ \\sum_{x,\\mu} L_a^2(x,\\mu) f(U) }$
+        Returns, for each configuration and each `a`, the per-link average
+        ${ (1/n_links) \\sum_{x,\\mu} L_a^2(x,\\mu) f(U) }$.
         NOTE: the index `a` is NOT summed over.
         
         `f(U)` should return a tensor of shape (batchsize,1)
@@ -59,7 +59,7 @@ class WithAutodifferentiation(CanonicalMomenta):
         Ng = U.Ng # number of generators in the Lie algebra
         n_links = U.n_links # number of links
         batchsize = U.batch_size # number of configurations
-        Id = torch.eye(Nc).to(device=U.device)
+        Id = torch.eye(Nc, dtype=U.dtype, device=U.device)
         Id_arr = Id.expand(n_links, Nc, Nc)
         omega = torch.tensor(0.0, requires_grad=True, dtype=U.real.dtype, device=U.device)
         V = self.get_V(omega=omega, tau=self.tau)
@@ -68,23 +68,19 @@ class WithAutodifferentiation(CanonicalMomenta):
             Va = V[a,:,:]
             sum_La_squared = []
             for b in range(batchsize):
-                conf_shape = (1,)+ U[b,...].shape
-                U_b = U[b,...].reshape(n_links, Nc, Nc)
+                # Batched link evaluation: one f() call on (n_links, ...)
+                # instead of n_links separate L-CNN forwards.
+                single_shape = U[b, ...].shape
+                U_b = U[b, ...].reshape(n_links, Nc, Nc)
+                conf_shape = (1,) + U[b, ...].shape
+                U_b = U[b, ...].reshape(n_links, Nc, Nc)
                 def f_i(i):
-                    e_i = torch.nn.functional.one_hot(i, n_links).to(dtype=U.dtype, device=U.device)
-                    Va_arr = Id_arr + torch.einsum("ab,i->iab", Va-Id, e_i)
+                    e_i = torch.nn.functional.one_hot(i, n_links).to(
+                        dtype=U.dtype, device=U.device)
+                    Va_arr = Id_arr + torch.einsum("ab,i->iab", Va - Id, e_i)
                     VaU_i = (Va_arr @ U_b).reshape(*conf_shape)
-                    f_VaU = f(GaugeConfiguration(VaU_i)) / n_links
-                    return f_VaU
-                #---
-                # vectorize over all indices 0..N-1
-                sum_f = torch.vmap(f_i)( torch.arange(n_links) ).sum()
-                # \\sum_i \\partial_{x_i} f : directional derivative along (1,...,1)
-
-
-                # dir_der = my_autograd(sum_f, omega, create_graph=True, retain_graph=True)
-                # laplacian_b = my_autograd(dir_der, omega, create_graph=True, retain_graph=True)
-
+                    return f(GaugeConfiguration(VaU_i))
+                sum_f = torch.vmap(f_i)(torch.arange(n_links)).sum()
                 f_is_real = not torch.is_complex(sum_f)
                 if f_is_real:
                     dir_der = torch.autograd.grad(sum_f, omega, create_graph=True)[0]
@@ -100,7 +96,7 @@ class WithAutodifferentiation(CanonicalMomenta):
             #---
             La2_per_link.append(torch.stack(sum_La_squared, dim=0))
         #---
-        return -torch.stack(La2_per_link, dim=1)
+        return -torch.stack(La2_per_link, dim=1) / n_links
 
     def with_La_twice(self, f: typing.Callable, U: GaugeConfiguration) -> torch.Tensor:
         """
@@ -171,7 +167,8 @@ class WithFiniteDifferences(CanonicalMomenta):
     #---
     def get_La2_per_link(self, f: typing.Callable, U: GaugeConfiguration, eps: float = 1e-8):
         """
-        Returns ${ \\sum_{x,\\mu} L_a^2(x,\\mu) f(U) }$ via Finite Differences.
+        Returns the per-link average
+        ${ (1/n_links) \\sum_{x,\\mu} L_a^2(x,\\mu) f(U) }$ via Finite Differences.
         NOTE: the index `a` is NOT summed over.
 
         Uses the second-order central difference approximation:
@@ -201,7 +198,7 @@ class WithFiniteDifferences(CanonicalMomenta):
                         e_i = torch.nn.functional.one_hot(i, n_links).to(dtype=U.dtype, device=U.device)
                         Va_arr = Id_arr + torch.einsum("ab,i->iab", Va - Id, e_i)
                         VaU_i = (Va_arr @ U_b).reshape(*shape_b).unsqueeze(0)
-                        return f(GaugeConfiguration(VaU_i))/n_links
+                        return f(GaugeConfiguration(VaU_i))
                     #---
                     indices = torch.arange(n_links)
                     return torch.vmap(f_i)(indices).sum()  # sum over all links
@@ -210,12 +207,24 @@ class WithFiniteDifferences(CanonicalMomenta):
                 f_minus = make_perturbed_U(Va_minus[a,:,:]) # sum_i f(Va(-eps) . U_i)
 
                 dir_der = (f_plus - f_minus)/(2.0*eps) # 1st derivative found with finite difference
-                laplacian_b = my_autograd(dir_der, omega, grad_outputs=torch.ones_like(dir_der), create_graph=False, retain_graph=True) # 2nd derivative through autodifferentiation
+                if torch.is_complex(dir_der):
+                    re_lap = my_autograd(dir_der.real, omega,
+                                         grad_outputs=torch.ones_like(dir_der.real),
+                                         create_graph=False, retain_graph=True)
+                    im_lap = my_autograd(dir_der.imag, omega,
+                                         grad_outputs=torch.ones_like(dir_der.imag),
+                                         create_graph=False, retain_graph=True)
+                    laplacian_b = re_lap + 1j*im_lap
+                else:
+                    laplacian_b = my_autograd(
+                        dir_der, omega,
+                        grad_outputs=torch.ones_like(dir_der),
+                        create_graph=False, retain_graph=True)
                 sum_La_squared.append(laplacian_b)
             #---
             La2_per_link.append(torch.stack(sum_La_squared, dim=0))
         #---
-        return -torch.stack(La2_per_link, dim=1)
+        return -torch.stack(La2_per_link, dim=1) / n_links
 
     
     def TODO_get_sum_La_squared_per_link_fast(self, a: int, f: typing.Callable, U: GaugeConfiguration, f_is_real: bool, eps: float = 1e-8):
@@ -267,7 +276,7 @@ class WithFiniteDifferences(CanonicalMomenta):
         # f_plus_all, f_minus_all, f_0_all = all_results.chunk(3, dim=0)
 
         all_configs = torch.cat([VaU_plus, VaU_minus], dim=0)
-        all_results = f(GaugeConfiguration(all_configs))/n_links   # (3 * batchsize * n_links, 1)
+        all_results = f(GaugeConfiguration(all_configs))   # (3 * batchsize * n_links, 1)
         f_plus_all, f_minus_all = all_results.chunk(2, dim=0)
 
         # Sum over links, then central difference
