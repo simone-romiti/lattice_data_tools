@@ -88,10 +88,10 @@ def bts_ms_phys_from_MK(
     for i in range(N_bts):
         mini = x0_from_xyey(
             ansatz=ansatz_ms, guess=guess_ms, 
-            y0=MK_phys, x=ml, y=MK_ml_phys[i,:], ey=dMK_ml_phys, 
+            y0=MK_phys, x=ms, y=MK_ml_phys[i,:], ey=dMK_ml_phys,
             maxiter=maxiter, method=method)
-        ms_phys = mini["x0"]
-        par_ms_fit = mini["par_fit"]
+        ms_phys[i] = mini["x0"]
+        par_ms_fit[i] = mini["par_fit"]
     #---
     res = {"MK_ml_phys": MK_ml_phys, "par_ml": par_ml_fit, "ms": ms_phys, "par_ms": par_ms_fit}
     return res
@@ -104,16 +104,17 @@ def bts_mc_phys_from_MDs(
         ansatz_mc, guess_mc: np.ndarray,
         maxiter = 10000, method = "BFGS"):
     """ 
-    Interpolating to m_s^{phys} from the values of M_K 
+    Interpolating to m_c^{phys} from the values of M_{D_s}
     
-    MDs is an array of dimension (N_bts, N_ml, N_ms)
-    ml_phys is the array of N_bts samples found previously (e.g. with M_\pi)
+    MDs is an array of dimension (N_bts, N_ms, N_mc)
+    ms_phys is the array of N_bts samples found previously (e.g. with M_K)
     """
     N_bts = MDs.shape[0] # number of bootstraps
-    N_mc = MDs.shape[2] # number of strange quark masses
+    N_mc = MDs.shape[2] # number of charm quark masses
     dMDs = np.std(MDs, axis=0)
     MDs_ms_phys = np.zeros(shape=(N_bts, N_mc))
-    ## interpolating to m_l^{phys} at fixed m_s
+    par_ms_fit = np.zeros(shape=(N_bts, N_mc, guess_ms.shape[0]))
+    ## interpolating to m_s^{phys} at fixed m_c
     for i in range(N_bts):
         for k in range(N_mc):
             mini = fit_xyey(
@@ -123,6 +124,7 @@ def bts_mc_phys_from_MDs(
                 method = method)
             par_fit = mini["par"]
             MDs_ms_phys[i,k] = ansatz_ms(ms_phys, par_fit)
+            par_ms_fit[i,k] = np.array(par_fit)
     #-------
     dMDs_ms_phys = np.std(MDs_ms_phys, axis=0)
     mc_phys = np.zeros(shape=(N_bts))
@@ -130,12 +132,12 @@ def bts_mc_phys_from_MDs(
     for i in range(N_bts):
         mini = x0_from_xyey(
             ansatz=ansatz_mc, guess=guess_mc, 
-            y0=MDs_phys, x=ml, y=MDs_mc_phys[i,:], ey=dMDs_mc_phys, 
+            y0=MDs_phys, x=mc, y=MDs_ms_phys[i,:], ey=dMDs_ms_phys,
             maxiter=maxiter, method=method)
-        mc_phys = mini["x0"]
-        par_mc_fit = mini["par_fit"]
+        mc_phys[i] = mini["x0"]
+        par_mc_fit[i] = mini["par_fit"]
     #---
-    res = {"MDs_mc_phys": MDs_mc_phys, "par_ml": par_ml_fit, "mc": mc_phys, "par_mc": par_mc_fit}
+    res = {"MDs_ms_phys": MDs_ms_phys, "par_ms": par_ms_fit, "mc": mc_phys, "par_mc": par_mc_fit}
     return res
 #---
 

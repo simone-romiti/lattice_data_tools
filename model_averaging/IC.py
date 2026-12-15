@@ -24,7 +24,9 @@ from lattice_data_tools.bootstrap import BootstrapSamples
 import lattice_data_tools.statistics_tools as statistics_tools
 
 valid_IC_list = ["AIC", "AICc", "BIC", "AIC_Ncut", "AIC_BMW"]
-valid_IC = Literal[*valid_IC_list]
+# NOTE: explicit list, not `Literal[*valid_IC_list]`: star subscripts are
+# Python >= 3.11 only, and this package supports Python >= 3.9.
+valid_IC = Literal["AIC", "AICc", "BIC", "AIC_Ncut", "AIC_BMW"]
 
 def get_IC(
         ch2: np.ndarray, n_par: np.ndarray, n_data: np.ndarray, 

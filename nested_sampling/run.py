@@ -34,7 +34,7 @@ class NestedSampling_run:
         self.output_dir = output_dir
         os.makedirs(self.output_dir, exist_ok=True)
 
-        write_mode = "w" if restart else "a"
+        write_mode = "w" if self.restart else "a"
         self.E_values_file = open(f"{self.output_dir}/E_values.dat", mode=write_mode)
         
     def save_energy(self, E_k: float) -> None:

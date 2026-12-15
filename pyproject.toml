@@ -82,11 +82,21 @@ packages = [
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
-# Fast unit tests live in `tests/unit` and run on every push (see
-# .github/workflows/tests.yml). The remaining `tests/<domain>` folders contain
+# Fast unit tests are the pytest files listed below (they live next to the
+# demo scripts of each domain) and run on every push (see
+# .github/workflows/tests.yml). The other scripts in `tests/<domain>` are
 # example/demo scripts (plots, ML training, ...) to be run manually.
 [tool.pytest.ini_options]
-testpaths = ["tests/unit"]
+testpaths = [
+    "tests/statistics",
+    "tests/lattice_correlators/test_effective_curves.py",
+    "tests/lattice_correlators/test_gevp.py",
+    "tests/fit/test_fitting.py",
+    "tests/FVE/test_luescher_condition.py",
+    "tests/dictionaries/test_nesteddict.py",
+    "tests/workflows/test_workflow.py",
+    "tests/chpt",
+]
 python_files = ["test_*.py"]
 addopts = "-ra --strict-markers --tb=short"
 markers = [

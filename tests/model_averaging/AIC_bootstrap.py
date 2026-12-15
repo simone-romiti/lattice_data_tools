@@ -55,8 +55,8 @@ def test_w_normalized_sums_to_P():
 
 
 def test_w_normalized_shape():
-    """wP should have shape (n_y_points, n_models)."""
-    assert wP.shape[1] == n_models
+    """w_normalized should have shape (n_y_points, n_models)."""
+    assert w_normalized.shape[1] == n_models
 
 
 def test_percentiles_ordered():

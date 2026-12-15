@@ -44,7 +44,7 @@ def get_figure(
             line=dict(color="red"),
         ))
 
-        legendgroup = label[i]
+        legendgroup = labels[i]
         if not ((t1_fit is None) or (t2_fit is None) or (y_fit is None) or (dy_fit is None)):
             nt_fit = t2_fit-t1_fit+1 ## number of times from the fit
             ti_fit = np.arange(t1_fit, t1_fit + nt_fit)
@@ -83,7 +83,7 @@ def get_figure(
 
     # Updating the layout
     fig.update_layout(
-        width=widht,
+        width=width,
         height=height,
         title=title,
         legend_title=legend_title,

@@ -97,26 +97,6 @@ plt.title("\\psi = ReTr(P)")
 plt.legend()
 plt.show()
 quit()
-
-U_batch = GaugeConfiguration(thermalization["U"][0:1,...])
-B_stoch = 1
-for bs in range(B_stoch):
-    # sampling configurations using Langevin dynamics from the strong coupling
-    # N_batch = 500
-    # U_batch = LG.generate_batch(U_initial=U_batch[0:1,...], eps=eps, N=N_batch, seed=seed).requires_grad_(True)
-    # training loop of the wavefunction
-    N_epochs = 100
-    for e in tqdm(range(N_epochs), leave=False, desc="Training", disable=True):
-        optimizer.zero_grad()
-        y_SC = psi_SC(U_batch)
-        y    = psi(U_batch)
-        loss_MSE = ((y-y_SC).abs()**2).mean()
-        y_norm = (y.abs()**2).sum()
-        y_SC_norm = (y_SC.abs()**2).sum()
-        loss_norm = (y_norm - 1)**2
-        loss = loss_MSE + loss_norm
-        loss.backward()
-        optimizer.step()
-        print(bs, "|", y_SC_norm.item(), "|", loss_MSE.item(), loss_norm.item(), loss.item())
-    #---
+# NOTE: the in-progress training loop that used to follow `quit()` was removed:
+# it was unreachable and referenced undefined `psi`/`optimizer`; see git history.
 

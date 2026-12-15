@@ -1,23 +1,28 @@
 # Tests
 
-Tests are organized **by library domain**, in two kinds of folders:
+Tests are organized **by library domain**. Each `tests/<domain>/` folder can
+contain two kinds of files:
 
-- **`unit/`** — fast, self-contained `pytest` tests on synthetic data.
-  These run **on every push** in CI (see `.github/workflows/tests.yml`)
-  and should stay atomic (seconds each, no external data, no torch).
-- **`tests/<domain>/`** — example/demo scripts for each domain of the library.
-  They typically produce plots (pdf/png, git-ignored) and some need `torch`
+- **`test_*.py`** — fast, self-contained `pytest` tests on synthetic data.
+  The files listed below run **on every push** in CI (see
+  `.github/workflows/tests.yml` and `testpaths` in `pyproject.toml`); they stay
+  atomic (seconds each, no external data, no torch).
+- **other `.py` / `.qmd` files** — example/demo scripts for that domain. They
+  typically produce plots (pdf/png, git-ignored) and some need `torch`
   (`pip install -e ".[torch]"`) or real analysis data. Run them manually,
   e.g. `python tests/gm2/Zeta_function.py`.
 
 ## How to run
 
 ```bash
-# unit tests only (what CI runs)
-pytest tests/unit
+# unit tests only (what CI runs; selected by testpaths in pyproject.toml)
+pytest
 
 # with coverage report
-pytest tests/unit --cov=lattice_data_tools --cov-report=term-missing
+pytest --cov=lattice_data_tools --cov-report=term-missing
+
+# a single file or folder
+pytest tests/statistics/test_bootstrap.py
 
 # a single domain demo
 python tests/resampling/correlated_bootstraps.py
@@ -26,20 +31,21 @@ python tests/resampling/correlated_bootstraps.py
 The package must be importable: either install it once (`pip install -e .`)
 or rely on the root `conftest.py` fallback when running through `pytest`.
 
-## Unit tests (`unit/`)
+## Unit tests (run in CI)
 
 | file | what it tests |
 |---|---|
-| `test_bootstrap.py` | bootstrap resampling: shapes, means, bias, binning, parametric Gaussian samples |
-| `test_covariance_matrix_bts.py` | covariance-matrix estimation from bootstrap samples |
-| `test_effective_curves.py` | effective masses / amplitudes and effective-mass fits |
-| `test_fitting.py` | non-linear least squares (`fit_xyey`, `fit_xiyey`), polynomial fits |
-| `test_gevp.py` | Generalized Eigenvalue Problem on synthetic SPD correlator matrices |
-| `test_jackknife.py` | jackknife resampling: shapes, mean, error, blocked `np.mean` |
-| `test_luescher_condition.py` | Luescher quantization condition with the Gounaris-Sakurai phase shift |
-| `test_model_averaging.py` | information criteria (AIC), weights, CDF-based averaging |
-| `test_nesteddict.py` | `NestedDict` behaviours (auto-vivification, pickling, ...) |
-| `test_workflow.py` | experimental `AnalysisWorkflow` |
+| `statistics/test_bootstrap.py` | bootstrap resampling: shapes, means, bias, binning, parametric Gaussian samples |
+| `statistics/test_covariance_matrix_bts.py` | covariance-matrix estimation from bootstrap samples |
+| `statistics/test_jackknife.py` | jackknife resampling: shapes, mean, error, blocked `np.mean` |
+| `statistics/test_model_averaging.py` | information criteria (AIC), weights, CDF-based averaging |
+| `lattice_correlators/test_effective_curves.py` | effective masses / amplitudes and effective-mass fits |
+| `lattice_correlators/test_gevp.py` | Generalized Eigenvalue Problem on synthetic SPD correlator matrices |
+| `fit/test_fitting.py` | non-linear least squares (`fit_xyey`, `fit_xiyey`), polynomial fits |
+| `FVE/test_luescher_condition.py` | Luescher quantization condition with the Gounaris-Sakurai phase shift |
+| `dictionaries/test_nesteddict.py` | `NestedDict` behaviours (auto-vivification, pickling, ...) |
+| `workflows/test_workflow.py` | experimental `AnalysisWorkflow` |
+| `chpt/test_chpt.py`, `chpt/test_g1.py` | chiral perturbation theory $g_1$, $g_2$ finite-volume sums |
 
 ## Demos by domain
 

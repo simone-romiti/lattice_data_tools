@@ -38,7 +38,9 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Run unit tests
-        run: pytest tests/unit -v --tb=short --durations=10
+        # No path: pytest uses the fast-test selection in
+        # [tool.pytest.ini_options].testpaths (demo/torch scripts excluded).
+        run: pytest -v --tb=short --durations=10
 
   lint:
     runs-on: ubuntu-latest

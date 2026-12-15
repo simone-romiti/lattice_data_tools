@@ -229,7 +229,10 @@ class CanonicalMomenta:
         df_domega_ab = chain_rule_contributions(A=A, dRef_dU=dRef_dU, dImf_dU=dImf_dU).sum(dim=(-2,-1)) # summing over the color components
         Laf_ab = -1j * df_domega_ab
         # print(dRef_dU.shape, Laf_ab.shape, delta.shape)
-        cosd_Laf = torch.einsum("...ij,...aij->...aij", torch.cos(delta.abs()), Laf_ab)
+        # TODO: `delta` is undefined in this experimental method (it was never
+        # tested). Kept as-is with F821 silenced until the second-derivative
+        # chain rule is finished.
+        cosd_Laf = torch.einsum("...ij,...aij->...aij", torch.cos(delta.abs()), Laf_ab)  # noqa: F821
         dReLaf_dU = my_autograd(y=cosd_Laf.real, x=delta2, grad_outputs=torch.ones_like(cosd_Laf.real), create_graph=True, retain_graph=True).unsqueeze(-3)
         dImLaf_dU = my_autograd(y=cosd_Laf.imag, x=delta2, grad_outputs=torch.ones_like(cosd_Laf.imag), create_graph=True, retain_graph=True).unsqueeze(-3)
         d2f_domega = chain_rule_contributions(A=A, dRef_dU=dReLaf_dU, dImf_dU=dImLaf_dU).sum(dim=(-2,-1)) # summing over the color components

@@ -28,7 +28,7 @@ class ColorMatrix(torch.Tensor):
         """Check that it is actually a set of color matrice of size Nc \\times Nc"""
         N1, N2 = self.shape[-2:]
         if N1 != N2:
-            raise ValueError(f"Invalid shape {self.shape}, expected {expected}")
+            raise ValueError(f"Invalid shape {self.shape}: expected a square (Nc, Nc) color matrix")
     #-------
 
     def dim(self):
@@ -263,10 +263,12 @@ class GaugeConfiguration(ColorMatrix):
         x_pmu, x_pnu = x.clone(), x.clone()
         x_pmu[mu] += 1
         x_pnu[nu] += 1
-        U1 = self[:,*x,mu,:,:] # U_\\mu(x)
-        U2 = self[:,*x_pmu,nu,:,:] # U_\\nu(x+mu)
-        U3 = self[:,*x_pnu,mu,:,:].adjoint() # U_\\mu(x+nu)^\\dagger
-        U4 = self[:,*x,nu,:,:].adjoint() # U_\nu(x)^\\dagger
+        # Tuple indexing instead of `self[:, *x, mu, :, :]`: the star-in-index
+        # syntax is Python >= 3.11 only (package supports >= 3.9).
+        U1 = self[(slice(None), *x, mu, slice(None), slice(None))] # U_\\mu(x)
+        U2 = self[(slice(None), *x_pmu, nu, slice(None), slice(None))] # U_\\nu(x+mu)
+        U3 = self[(slice(None), *x_pnu, mu, slice(None), slice(None))].adjoint() # U_\\mu(x+nu)^\\dagger
+        U4 = self[(slice(None), *x, nu, slice(None), slice(None))].adjoint() # U_\nu(x)^\\dagger
         P_munu = U1 @ U2 @ U3 @ U4
         return P_munu
     

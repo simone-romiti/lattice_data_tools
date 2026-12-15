@@ -10,6 +10,10 @@ import itertools
 
 
 sorting_options = ["lambda", "dot_product", "det", "det_simple"]
+# NOTE: keep this explicit instead of `Literal[*sorting_options]`: the star
+# subscript syntax is only valid on Python >= 3.11, while this package
+# supports Python >= 3.9 (see pyproject.toml).
+SortingOption = typing.Literal["lambda", "dot_product", "det", "det_simple"]
 
 def get_sorted_idx(lam, v, v_sort, sorting):
     """
@@ -87,7 +91,7 @@ def reference_eigenvectors(C: np.ndarray, t0=0, t_sort=1):
     return v_sort[:, idx_ref]
 
 
-def gevp(C: np.ndarray, t0 = 0, sorting: typing.Literal[*sorting_options] = "lambda", t_sort=1, v_sort=None):
+def gevp(C: np.ndarray, t0 = 0, sorting: SortingOption = "lambda", t_sort=1, v_sort=None):
     """
     Returns eigenvalues and eigenvectors of the GEVP (Generalized EigenValue Problem): eq. 2.2 of https://arxiv.org/pdf/0902.1265
 
